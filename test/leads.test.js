@@ -124,3 +124,27 @@ test('member cannot view a lead assigned to another member', async () => {
 
   await t.close();
 });
+
+test('member can view their own assigned lead', async () => {
+  const t = await startTestServer();
+
+  addUser(t.db, { id: 1, role: 'member', team: 'sales' });
+
+  const result = t.db.prepare(
+    'INSERT INTO leads (name, email, message, team, owner_id) VALUES (?, ?, ?, ?, ?)'
+  ).run(
+    'My Lead',
+    'mylead@test.com',
+    'Sales enquiry',
+    'sales',
+    1
+  );
+
+  const res = await t.request(`/api/leads/${result.lastInsertRowid}`, {
+    userId: 1,
+  });
+
+  assert.equal(res.status, 200);
+
+  await t.close();
+});
