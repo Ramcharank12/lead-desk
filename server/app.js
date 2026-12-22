@@ -99,16 +99,23 @@ export function createApp({ db, mailer = createMailer(db), clock = () => new Dat
 });
 
   app.post('/api/leads/:id/notes', requireUser, (req, res) => {
-    const text = req.body?.text?.trim();
-    if (!text) return res.status(400).json({ error: 'Note text is required' });
-    const lead = db.prepare('SELECT id FROM leads WHERE id = ?').get(Number(req.params.id));
-    if (!lead) return res.status(404).json({ error: 'Lead not found' });
+  const text = req.body?.text?.trim();
+  if (!text) return res.status(400).json({ error: 'Note text is required' });
 
-    const result = db
-      .prepare('INSERT INTO notes (lead_id, author_id, body, content) VALUES (?, ?, ?, ?)')
-      .run(lead.id, req.user.id, text, text);
-    res.status(201).json({ id: Number(result.lastInsertRowid) });
-  });
+  const scope = leadScope(req.user);
+
+  const lead = db
+    .prepare(`SELECT id FROM leads WHERE id = ? AND ${scope.where}`)
+    .get(Number(req.params.id), ...scope.params);
+
+  if (!lead) return res.status(404).json({ error: 'Lead not found' });
+
+  const result = db
+    .prepare('INSERT INTO notes (lead_id, author_id, body, content) VALUES (?, ?, ?, ?)')
+    .run(lead.id, req.user.id, text, text);
+
+  res.status(201).json({ id: Number(result.lastInsertRowid) });
+});
 
   // Called by the scheduler every morning at 9:00 AM IST.
   app.post('/api/internal/digest', async (req, res) => {

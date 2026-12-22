@@ -79,3 +79,23 @@ test('manager cannot view a lead from another team', async () => {
 
   await t.close();
 });
+
+test('manager cannot add a note to a lead from another team', async () => {
+  const t = await startTestServer();
+
+  addUser(t.db, { id: 1, role: 'manager', team: 'sales' });
+
+  const result = t.db.prepare(
+    'INSERT INTO leads (name, email, message, team) VALUES (?, ?, ?, ?)'
+  ).run('Accounts Lead', 'accounts@test.com', 'Accounts enquiry', 'accounts');
+
+  const res = await t.request(`/api/leads/${result.lastInsertRowid}/notes`, {
+    method: 'POST',
+    userId: 1,
+    body: { text: 'This should not be allowed' },
+  });
+
+  assert.equal(res.status, 404);
+
+  await t.close();
+});
