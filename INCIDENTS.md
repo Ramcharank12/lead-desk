@@ -121,3 +121,38 @@ The test initially failed before the fix and passed after the implementation.
 The fixes and their regression tests for the three issues documented above have been committed and pushed to my GitHub repository under the `fix/lead-access-control` branch.
 
 I have also verified that the test suite passes after these changes.
+
+## 8. Leads List Taking Too Long to Load
+
+### How I Found the Issue
+
+While reviewing the leads listing API, I noticed that loading leads involved multiple database queries for each lead.
+
+The application was tested with a few hundred leads, and this approach could make the API slower as the number of leads increased.
+
+### What Caused the Issue
+
+The `/api/leads` endpoint in `server/app.js` was using additional database queries inside a loop.
+
+For every lead, it separately queried the database to retrieve the owner's name and count the associated notes.
+
+This resulted in many unnecessary database queries when loading the complete leads list.
+
+### How I Fixed It
+
+I optimized the `/api/leads` endpoint by replacing the repeated database queries with a single SQL query using `LEFT JOIN` and `COUNT()`.
+
+The updated query retrieves:
+- Lead details.
+- Owner names.
+- Notes count for each lead.
+
+I also created a new database migration, `004_lead_list_indexes.sql`, to add indexes on `leads(team, created_at)` and `notes(lead_id)` to improve filtering, sorting and notes lookup performance.
+
+### Testing the Fix
+
+I added a regression test in `test/leads.test.js` to verify that the leads listing API correctly returns the owner's name and the number of notes associated with each lead.
+
+I ran the complete test suite after making these changes.
+
+**Result: 14 tests passed and 0 failed.**
