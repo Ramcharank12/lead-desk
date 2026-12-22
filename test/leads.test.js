@@ -61,3 +61,21 @@ assert.equal(res.status, 200);
 
   await t.close();
 });
+
+test('manager cannot view a lead from another team', async () => {
+  const t = await startTestServer();
+
+  addUser(t.db, { id: 1, role: 'manager', team: 'sales' });
+
+  const result = t.db.prepare(
+    'INSERT INTO leads (name, email, message, team) VALUES (?, ?, ?, ?)'
+  ).run('Accounts Lead', 'accounts@test.com', 'Accounts enquiry', 'accounts');
+
+  const res = await t.request(`/api/leads/${result.lastInsertRowid}`, {
+    userId: 1,
+  });
+
+  assert.equal(res.status, 404);
+
+  await t.close();
+});
