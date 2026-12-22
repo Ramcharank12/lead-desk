@@ -46,10 +46,42 @@ After making these changes, I ran the test suite:
 
 `npm test -- --test-force-exit`
 
-**Result: 11 tests passed and 0 failed.**
+**Result: 12 tests passed and 0 failed.**
 
-## 5. Current Status
+## 5. Daily Summary Missing Late-Night Leads
 
-The changes and new test cases have been committed and pushed to my GitHub repository under the `fix/lead-access-control` branch.
+### How I Found the Issue
+
+While reviewing the daily digest functionality, I noticed that the date boundaries were calculated using the server's local timezone. This could cause leads created late at night in India to be excluded from the previous day's summary when the application runs in a different timezone.
+
+I reproduced the issue by running a test with the server timezone set to UTC.
+
+### What Caused the Issue
+
+The start of the daily summary was created using a date and time without an explicit timezone:
+
+`new Date(`${ymd}T00:00:00`)`
+
+JavaScript interpreted this value using the server's local timezone instead of Indian Standard Time (IST).
+
+### How I Fixed It
+
+I updated the start date calculation in `server/lib/digest.js` to explicitly use the IST offset (`+05:30`).
+
+This ensures that the daily summary consistently covers the complete previous calendar day in India, regardless of the server's local timezone.
+
+### Testing the Fix
+
+I added a regression test in `test/digest.test.js` that sets the timezone to UTC and verifies the expected IST date boundaries.
+
+The test checks that the summary covers the complete day of 22 December 2026 in IST.
+
+The complete test suite passed after the fix.
+
+**Result: 12 tests passed and 0 failed.**
+
+## 6. Current Status
+
+The fixes and their regression tests have been committed and pushed to my GitHub repository under the `fix/lead-access-control` branch.
 
 I also verified that my local working tree is clean.
