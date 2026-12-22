@@ -148,3 +148,26 @@ test('member can view their own assigned lead', async () => {
 
   await t.close();
 });
+
+test('member can view an unassigned lead in their team', async () => {
+  const t = await startTestServer();
+
+  addUser(t.db, { id: 1, role: 'member', team: 'sales' });
+
+  const result = t.db.prepare(
+    'INSERT INTO leads (name, email, message, team) VALUES (?, ?, ?, ?)'
+  ).run(
+    'Unassigned Lead',
+    'unassigned@test.com',
+    'Sales enquiry',
+    'sales'
+  );
+
+  const res = await t.request(`/api/leads/${result.lastInsertRowid}`, {
+    userId: 1,
+  });
+
+  assert.equal(res.status, 200);
+
+  await t.close();
+});
