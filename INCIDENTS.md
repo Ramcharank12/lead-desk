@@ -156,3 +156,35 @@ I added a regression test in `test/leads.test.js` to verify that the leads listi
 I ran the complete test suite after making these changes.
 
 **Result: 14 tests passed and 0 failed.**
+
+## 9. Notes Disappearing After Database Migration
+
+### How I Found the Issue
+
+While investigating the notes functionality, I reviewed the database migrations and noticed that existing notes were not being copied into the new `content` column.
+
+### What Caused the Issue
+
+In migration `003_notes_content.sql`, the following SQL statement was used:
+
+UPDATE notes SET content = body WHERE content IS NOT NULL;
+
+Since the newly added `content` column was NULL for existing records, the condition prevented the old note content from being copied.
+
+As a result, existing notes appeared empty when the application read from the new `content` column.
+
+### How I Fixed It
+
+I created a new migration, `005_restore_note_content.sql`, instead of modifying the previous migration.
+
+The new migration copies the existing note text from `body` into `content` wherever `content` is NULL.
+
+This safely repairs existing records without changing an already-applied migration.
+
+### Testing the Fix
+
+I added a regression test in `test/migrations.test.js`.
+
+The test applies the previous migrations, inserts an existing note, then applies migration 005 and verifies that the original note content is restored.
+
+**Result: 15 tests passed and 0 failed.**
