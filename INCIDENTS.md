@@ -188,3 +188,35 @@ I added a regression test in `test/migrations.test.js`.
 The test applies the previous migrations, inserts an existing note, then applies migration 005 and verifies that the original note content is restored.
 
 **Result: 15 tests passed and 0 failed.**
+
+## 10. Duplicate Leads and Thank-You Emails
+
+### How I Found the Issue
+
+While reviewing the public enquiry form, I noticed that it already generated a unique submission ID and sent it to the backend.
+
+However, the backend did not check whether that submission ID had already been processed.
+
+When a user tapped the Send button more than once or the browser retried a request, the application could create multiple leads and send multiple thank-you emails.
+
+### Root Cause
+
+The backend inserted every request into the leads table without checking the submission ID.
+
+There was also no database uniqueness constraint to prevent concurrent requests from creating duplicate records.
+
+### Fix
+
+- Added a unique partial index on `submission_id`.
+- Added backend duplicate detection using SQLite conflict handling.
+- Duplicate requests now return the existing lead ID.
+- Thank-you emails are sent only when a new lead is created.
+- Added migration 006 to preserve existing lead records while clearing duplicate submission IDs.
+
+### Testing
+
+Added a test that sends two concurrent requests with the same submission ID.
+
+Verified that only one lead is created and only one thank-you email is recorded.
+
+The complete test suite passes: 16 tests, 0 failures.

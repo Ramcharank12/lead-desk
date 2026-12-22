@@ -231,3 +231,34 @@ test('lead list returns owner names and correct notes counts', async () => {
 
   await t.close();
 });
+
+test('duplicate enquiry submissions create only one lead and send one email', async () => {
+  const t = await startTestServer();
+
+  const submission = {
+    name: 'Duplicate Person',
+    email: 'duplicate@mail.example',
+    message: 'Hello',
+    submission_id: 'same-submission-123',
+  };
+
+  const [first, second] = await Promise.all([
+    t.request('/api/leads', { method: 'POST', body: submission }),
+    t.request('/api/leads', { method: 'POST', body: submission }),
+  ]);
+
+  assert.ok([200, 201].includes(first.status));
+  assert.ok([200, 201].includes(second.status));
+  assert.equal(first.body.id, second.body.id);
+
+  assert.equal(
+    t.db.prepare(
+      'SELECT COUNT(*) AS n FROM leads WHERE submission_id = ?'
+    ).get(submission.submission_id).n,
+    1
+  );
+
+  assert.equal(t.db.prepare('SELECT COUNT(*) AS n FROM outbox').get().n, 1);
+
+  await t.close();
+});
