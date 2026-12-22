@@ -99,3 +99,28 @@ test('manager cannot add a note to a lead from another team', async () => {
 
   await t.close();
 });
+
+test('member cannot view a lead assigned to another member', async () => {
+  const t = await startTestServer();
+
+  addUser(t.db, { id: 1, role: 'member', team: 'sales' });
+  addUser(t.db, { id: 2, role: 'member', team: 'sales' });
+
+  const result = t.db.prepare(
+    'INSERT INTO leads (name, email, message, team, owner_id) VALUES (?, ?, ?, ?, ?)'
+  ).run(
+    'Assigned Lead',
+    'assigned@test.com',
+    'Sales enquiry',
+    'sales',
+    2
+  );
+
+  const res = await t.request(`/api/leads/${result.lastInsertRowid}`, {
+    userId: 1,
+  });
+
+  assert.equal(res.status, 404);
+
+  await t.close();
+});
