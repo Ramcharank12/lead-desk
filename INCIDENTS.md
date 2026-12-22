@@ -46,7 +46,7 @@ After making these changes, I ran the test suite:
 
 `npm test -- --test-force-exit`
 
-**Result: 12 tests passed and 0 failed.**
+**Result: 13 tests passed and 0 failed.**
 
 ## 5. Daily Summary Missing Late-Night Leads
 
@@ -78,10 +78,46 @@ The test checks that the summary covers the complete day of 22 December 2026 in 
 
 The complete test suite passed after the fix.
 
-**Result: 12 tests passed and 0 failed.**
+**Result: 13 tests passed and 0 failed.**
 
-## 6. Current Status
+## 6. Leads Today Counter Resetting
 
-The fixes and their regression tests have been committed and pushed to my GitHub repository under the `fix/lead-access-control` branch.
+### How I Found the Issue
 
-I also verified that my local working tree is clean.
+While checking the dashboard statistics, I noticed that the "Leads Today" counter was maintained in application memory.
+
+This could cause the counter to reset when an application instance restarts or show inconsistent values when requests are handled by different instances.
+
+I added a regression test to check whether leads created during the current day in IST were counted correctly. The test initially failed because the API returned zero instead of the expected count.
+
+### What Caused the Issue
+
+The `/api/stats` endpoint used an in-memory variable to track the number of leads created during the day.
+
+In the production environment, multiple application instances can handle requests independently. Each instance has its own memory, so the counter could become inaccurate or reset after an instance restarts.
+
+The counter also depended on the server's local date instead of explicitly using IST.
+
+### How I Fixed It
+
+I removed the in-memory counter and updated the `/api/stats` endpoint in `server/app.js` to calculate the number of leads directly from the database.
+
+The database query counts leads whose `created_at` timestamps fall within the current calendar day in IST.
+
+This makes the counter consistent across application instances and avoids losing the count when an instance restarts.
+
+### Testing the Fix
+
+I added a regression test in `test/leads.test.js` to verify the IST date boundaries.
+
+The test checks that a lead created exactly at the beginning of the current IST day is counted, while a lead created just before that day is not counted.
+
+The test initially failed before the fix and passed after the implementation.
+
+**Result: 13 tests passed and 0 failed.**
+
+## 7. Current Status
+
+The fixes and their regression tests for the three issues documented above have been committed and pushed to my GitHub repository under the `fix/lead-access-control` branch.
+
+I have also verified that the test suite passes after these changes.

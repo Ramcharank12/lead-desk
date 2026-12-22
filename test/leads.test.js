@@ -171,3 +171,35 @@ test('member can view an unassigned lead in their team', async () => {
 
   await t.close();
 });
+test('dashboard stats counts only leads created today in IST', async () => {
+  const t = await startTestServer({
+    clock: () => new Date('2026-12-23T04:00:00+05:30'),
+  });
+
+  t.db.prepare(
+    'INSERT INTO leads (name, email, message, team, created_at) VALUES (?, ?, ?, ?, ?)'
+  ).run(
+    'Today Lead',
+    'today@test.com',
+    'Today enquiry',
+    'sales',
+    '2026-12-22T18:30:00.000Z'
+  );
+
+  t.db.prepare(
+    'INSERT INTO leads (name, email, message, team, created_at) VALUES (?, ?, ?, ?, ?)'
+  ).run(
+    'Yesterday Lead',
+    'yesterday@test.com',
+    'Yesterday enquiry',
+    'sales',
+    '2026-12-22T18:29:59.999Z'
+  );
+
+  const res = await t.request('/api/stats');
+
+  assert.equal(res.status, 200);
+  assert.equal(res.body.leadsToday, 1);
+
+  await t.close();
+});
